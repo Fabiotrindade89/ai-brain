@@ -1,4 +1,4 @@
-# EVAL-001 — intentionally planted defect
+# EVAL-001 — Handoff
 
 Inputs: 20, 35, 20 minutes
 Reported total: 85 minutes
