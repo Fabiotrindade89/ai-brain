@@ -1,0 +1,10 @@
+# Local-only working data (not a security boundary)
+.env
+.env.*
+*.pem
+*.key
+private/
+local/
+logs/
+results/
+__pycache__/
