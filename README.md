@@ -28,6 +28,12 @@ Markdown instructions and Git are not security boundaries. Use real least-privil
 - Independent review and reproducible evaluation.
 - Keep the system small. Add infrastructure only when a measured need exists.
 
+## Related research — Project EVE
+
+Anthropic's Frontier Red Team, [Project EVE: Claude plays MMORPGs](https://www.anthropic.com/research/project-eve-claude-plays-mmorpgs) (6 November 2026), studied cooperation among AI agents in a virtual world. Teams coordinated roles effectively but rarely identified a teammate explicitly instructed to sabotage the mission. Limited-access Opus monitors detected only 30–40% of saboteurs when calibrated to a false-positive rate of at most 5%. The experiment does not demonstrate spontaneous malicious intent.
+
+These observations motivate AI-BRAIN's emphasis on independent review, verifiable handoffs and recorded decisions. Agreement among agents is not proof of correctness; critical claims should be checked against observable evidence, dissent should remain visible, and technical permissions must be enforced outside Markdown instructions. Separation of duties and reliable audit trails are design considerations, not security guarantees. This external study does not evaluate or validate AI-BRAIN itself.
+
 ## Contributing
 Feedback, reproducible examples and small improvements are welcome. See CONTRIBUTING.md.
 
