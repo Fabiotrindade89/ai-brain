@@ -1,5 +1,7 @@
 # AI-BRAIN
 
+*A [Trinverge Labs](https://github.com/trinverge-labs) project.*
+
 **Shared memory and disciplined workflows for AI coding agents.**
 
 AI-BRAIN is a local-first, model-agnostic starter template for coordinating AI agents using plain Markdown and Git. It is not a new model, hosted service, or autonomous orchestrator.
