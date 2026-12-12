@@ -88,6 +88,34 @@ class EvidenceTests(unittest.TestCase):
         with patch("validator.MAX_BYTES", 2):
             self.check(self.manifest(), "FAIL")
 
+    def test_directory_rejection_does_not_leak_descriptors(self):
+        (self.root / "directory").mkdir()
+        fd_dir = Path("/proc/self/fd")
+        if not fd_dir.is_dir():
+            self.skipTest("Linux procfs required")
+        before = len(list(fd_dir.iterdir()))
+        for _ in range(100):
+            self.check(self.manifest("directory"), "FAIL")
+        self.assertEqual(len(list(fd_dir.iterdir())), before)
+
+    def test_root_symlink_variants(self):
+        (self.root / "alias").symlink_to(self.root, target_is_directory=True)
+        for suffix in ("", "/", "/."):
+            with self.subTest(suffix=suffix):
+                result = verify(str(self.root / "alias") + suffix, self.manifest())
+                self.assertEqual(result["integrity"], "FAIL")
+
+    def test_mixed_manifest(self):
+        m = json.loads(self.manifest())
+        m["artifacts"].append({"path": "missing", "sha256": self.digest})
+        self.check(json.dumps(m).encode(), "FAIL")
+
+    def test_deep_json_and_excess_entries(self):
+        self.check(b"[" * 2000 + b"]" * 2000, "FAIL")
+        m = json.loads(self.manifest())
+        m["artifacts"] = [{"path": str(i), "sha256": self.digest} for i in range(33)]
+        self.check(json.dumps(m).encode(), "FAIL")
+
     def test_cli_exit(self):
         manifest = self.root / "manifest.json"
         manifest.write_bytes(self.manifest())
