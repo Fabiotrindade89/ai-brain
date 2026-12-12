@@ -1,3 +1,4 @@
+import errno
 import hashlib
 import json
 import os
@@ -6,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from validator import verify
@@ -58,15 +60,36 @@ class EvidenceTests(unittest.TestCase):
         self.check(self.manifest("link/ok.txt"), "FAIL")
 
     def test_hardlink(self):
-        os.link(self.root / "ok.txt", self.root / "alias")
+        if not hasattr(os, "link"):
+            self.skipTest("os.link unavailable; real hard link NOT TESTED")
+        try:
+            os.link(self.root / "ok.txt", self.root / "alias")
+        except OSError as exc:
+            if exc.errno in (errno.EPERM, errno.EACCES, errno.ENOSYS, errno.EOPNOTSUPP):
+                self.skipTest("hard links unavailable in test directory; real hard link NOT TESTED")
+            raise
+        self.assertEqual((self.root / "ok.txt").stat().st_nlink, 2)
         self.check(self.manifest("alias"), "FAIL")
+
+    def test_hardlink_simulated(self):
+        self.check(self.manifest(), "PASS")
+        actual = (self.root / "ok.txt").stat()
+        simulated = SimpleNamespace(st_mode=actual.st_mode, st_nlink=2, st_size=actual.st_size)
+        with patch("validator.os.fstat", return_value=simulated) as fstat:
+            self.check(self.manifest(), "FAIL")
+            fstat.assert_called_once()
 
     def test_fifo(self):
         os.mkfifo(self.root / "pipe")
         self.check(self.manifest("pipe"), "FAIL")
 
     def test_duplicate_keys(self):
-        self.check(b'{"version":"0.1","version":"0.1","artifacts":[]}', "FAIL")
+        valid = self.manifest()
+        self.check(valid, "PASS")
+        duplicate = valid.replace(b'"version": "0.1"', b'"version": "0.1", "version": "0.1"', 1)
+        self.assertNotEqual(duplicate, valid)
+        self.check(duplicate, "FAIL")
+        self.assertEqual(verify(self.root, duplicate)["error"], "MANIFEST_INVALID")
 
     def test_duplicate_paths(self):
         m = json.loads(self.manifest())
@@ -84,7 +107,11 @@ class EvidenceTests(unittest.TestCase):
         self.check(json.dumps(m).encode(), "FAIL")
 
     def test_size_limits(self):
-        self.check(b" " * 65537, "FAIL")
+        valid = self.manifest().ljust(65536, b" ")
+        self.assertEqual(len(valid), 65536)
+        self.check(valid, "PASS")
+        self.check(valid + b" ", "FAIL")
+        self.assertEqual(verify(self.root, valid + b" ")["error"], "MANIFEST_INVALID")
         with patch("validator.MAX_BYTES", 2):
             self.check(self.manifest(), "FAIL")
 
@@ -115,6 +142,29 @@ class EvidenceTests(unittest.TestCase):
         m = json.loads(self.manifest())
         m["artifacts"] = [{"path": str(i), "sha256": self.digest} for i in range(33)]
         self.check(json.dumps(m).encode(), "FAIL")
+
+    def test_cli_diagnostics(self):
+        manifest = self.root / "manifest.json"
+        cmd = [sys.executable, str(Path(__file__).with_name("validator.py"))]
+
+        def check_error(root, expected):
+            p = subprocess.run(cmd + [str(root), str(manifest)], capture_output=True, check=False, timeout=5)
+            self.assertEqual(p.returncode, 1)
+            self.assertEqual(p.stderr, b"")
+            report = json.loads(p.stdout)
+            self.assertEqual(report["error"], expected)
+            self.assertEqual(report["integrity"], "FAIL")
+            self.assertEqual(report["artifacts"], [])
+            for field in ("execution", "authorization", "task_completion"):
+                self.assertEqual(report[field], "NOT_TESTED")
+            self.assertNotIn(str(self.root), p.stdout.decode())
+
+        check_error(self.root, "MANIFEST_UNREADABLE")
+        manifest.write_bytes(b"{")
+        check_error(self.root, "MANIFEST_INVALID")
+        manifest.write_bytes(self.manifest())
+        check_error(self.root / "missing", "ROOT_UNAVAILABLE")
+        check_error(str(self.root) + "/", "ROOT_INVALID")
 
     def test_cli_exit(self):
         manifest = self.root / "manifest.json"
