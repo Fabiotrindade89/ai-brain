@@ -50,3 +50,17 @@ The initial 15/15 result above is historical (original PR head `4fe1614eda0f85a1
 After correction: **19/19 unittest methods PASS** in Linux / Python 3.13.5, including repeated directory rejection with unchanged descriptor count, all three symlink spellings, mixed manifest, excessive entry count and deeply nested JSON. New tested blobs: validator `f5c431f4b5c5f424729571c91f24bd0f2d3c622a`; tests `af901a9134058d508f02e1f6be622c73f62095e0`. Use a normalized evidence root, without a trailing slash (including not using "." or ".."). This does not defend against untrusted ancestor directories or hostile concurrent changes.
 
 Self-review only; no separate Claude/Codex reviewer was available in this session. Independent review, CI and Android remain NOT TESTED. Keep draft; no merge or expansion until independent review.
+
+
+## Independent review follow-up — 2026-12-12
+
+The [independent review of 609b4a1](https://github.com/Fabiotrindade89/ai-brain/pull/11#issuecomment-7648003935) reported 18/19 original tests PASS in Android/Termux Python 3.14.10; the real hard-link fixture could not be created (`os.link` absent; separate `ln` denied). This is a portability failure of the original suite, not evidence that the validator accepts hard links. Simulated rejection of a multiply-linked file passed. The review also found indistinguishable CLI diagnostics and weak negative controls for duplicate JSON keys and manifest size.
+
+Corrective changes:
+- Report distinct stable `error` values: MANIFEST_UNREADABLE, MANIFEST_INVALID, PLATFORM_UNSUPPORTED, ROOT_INVALID, ROOT_UNAVAILABLE, ROOT_IO_ERROR. No raw exception or absolute root/manifest path in those diagnostics. Existing exit codes and separate verdicts unchanged. Individual artifact failure still reports FAIL at artifact level.
+- Real hard-link test skips explicitly if platform capability is absent or fixture creation is denied/unsupported; it must not be counted as PASS when skipped. Added separate simulated st_nlink=2 rejection. Production protection unchanged.
+- Duplicate-key negative control is derived from a valid manifest. Size test accepts valid JSON padded to exactly 65536 bytes and rejects the same JSON plus one byte.
+
+Observed Linux x86_64 / Python 3.13.5: original suite 19/19 PASS including real hard link. Revised suite **21/21 PASS, zero skips**. Three isolated source mutations (disable duplicate-key rejection, disable manifest size limit, disable hard-link rejection) each produced an expected AssertionError in its targeted test. These are negative controls, not additional production features. Tested blobs: validator `c2dc69d180d772e04cda39ba59ab4625cb41a187`; tests `d4234ecc37fdd3ca64d55760318d9e1b3fc85067`.
+
+The independent review above applies to the previous revision only. Corrected revision still requires independent review and Termux rerun. Real concurrent mutation, hostile trees, worst-case aggregate I/O, AER-1 and other platforms remain outside qualification. CI result must be checked separately. No merge or deployment authorized.
