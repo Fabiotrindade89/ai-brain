@@ -53,25 +53,27 @@ def digest_file(root_fd, path):
             os.close(current)
             current = child
         fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=current)
-        with os.fdopen(fd, "rb") as stream:
-            before = os.fstat(stream.fileno())
+        try:
+            before = os.fstat(fd)
             if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size > MAX_BYTES:
                 raise ValueError("unsupported artifact")
             h = hashlib.sha256()
             size = 0
             while True:
-                chunk = stream.read(65536)
+                chunk = os.read(fd, 65536)
                 if not chunk:
                     break
                 size += len(chunk)
                 if size > MAX_BYTES:
                     raise ValueError("artifact too large")
                 h.update(chunk)
-            after = os.fstat(stream.fileno())
+            after = os.fstat(fd)
             fingerprint = lambda s: (s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns, s.st_nlink)
             if size != before.st_size or fingerprint(before) != fingerprint(after):
                 raise ValueError("artifact changed during read")
             return h.hexdigest()
+        finally:
+            os.close(fd)
     finally:
         os.close(current)
 
@@ -83,7 +85,15 @@ def verify(root, raw):
         items = parse_manifest(raw)
         if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY") or os.open not in os.supports_dir_fd:
             raise ValueError("unsupported platform")
-        fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        # Reject ambiguous root spellings before open: a trailing slash or
+        # dot component can make O_NOFOLLOW apply to a different component.
+        root_path = os.fspath(root)
+        if (not isinstance(root_path, str) or not root_path or
+                root_path != os.path.normpath(root_path) or
+                root_path.endswith("/") or
+                any(part in (".", "..") for part in root_path.split("/"))):
+            raise ValueError("use a normalized non-root evidence directory")
+        fd = os.open(root_path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             for item in items:
                 try:
