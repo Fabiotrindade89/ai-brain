@@ -78,22 +78,39 @@ def digest_file(root_fd, path):
         os.close(current)
 
 
+def empty_report():
+    return {"integrity": "FAIL", "execution": "NOT_TESTED", "authorization": "NOT_TESTED",
+            "task_completion": "NOT_TESTED", "artifacts": []}
+
+
 def verify(root, raw):
-    report = {"integrity": "FAIL", "execution": "NOT_TESTED", "authorization": "NOT_TESTED",
-              "task_completion": "NOT_TESTED", "artifacts": []}
+    report = empty_report()
     try:
         items = parse_manifest(raw)
-        if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY") or os.open not in os.supports_dir_fd:
-            raise ValueError("unsupported platform")
-        # Reject ambiguous root spellings before open: a trailing slash or
-        # dot component can make O_NOFOLLOW apply to a different component.
+    except (ValueError, RecursionError):
+        report["error"] = "MANIFEST_INVALID"
+        return report
+    if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY") or os.open not in os.supports_dir_fd:
+        report["error"] = "PLATFORM_UNSUPPORTED"
+        return report
+    # Reject ambiguous root spellings before open: a trailing slash or
+    # dot component can make O_NOFOLLOW apply to a different component.
+    try:
         root_path = os.fspath(root)
-        if (not isinstance(root_path, str) or not root_path or
-                root_path != os.path.normpath(root_path) or
-                root_path.endswith("/") or
-                any(part in (".", "..") for part in root_path.split("/"))):
-            raise ValueError("use a normalized non-root evidence directory")
+    except TypeError:
+        root_path = None
+    if (not isinstance(root_path, str) or not root_path or
+            root_path != os.path.normpath(root_path) or
+            root_path.endswith("/") or
+            any(part in (".", "..") for part in root_path.split("/"))):
+        report["error"] = "ROOT_INVALID"
+        return report
+    try:
         fd = os.open(root_path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except (OSError, ValueError):
+        report["error"] = "ROOT_UNAVAILABLE"
+        return report
+    try:
         try:
             for item in items:
                 try:
@@ -104,10 +121,11 @@ def verify(root, raw):
                 report["artifacts"].append({"path": item["path"], "status": status})
         finally:
             os.close(fd)
-        if all(a["status"] == "PASS" for a in report["artifacts"]):
-            report["integrity"] = "PASS"
-    except (OSError, ValueError, RecursionError):
-        report["error"] = "invalid manifest or inaccessible/unsupported root"
+    except OSError:
+        report["error"] = "ROOT_IO_ERROR"
+        return report
+    if all(a["status"] == "PASS" for a in report["artifacts"]):
+        report["integrity"] = "PASS"
     return report
 
 
@@ -120,8 +138,10 @@ def main():
         with open(args.manifest, "rb") as f:
             raw = f.read(MAX_MANIFEST + 1)
     except OSError:
-        raw = b""
-    report = verify(args.root, raw)
+        report = empty_report()
+        report["error"] = "MANIFEST_UNREADABLE"
+    else:
+        report = verify(args.root, raw)
     print(json.dumps(report, sort_keys=True))
     return 0 if report["integrity"] == "PASS" else 1
 
