@@ -1,0 +1,36 @@
+name: Evidence validator experiment
+on:
+  push:
+    branches:
+      - experiment/evidence-validator-v03
+    paths:
+      - experimental/evidence_validator/**
+      - .github/workflows/evidence-validator-experiment.yml
+permissions:
+  contents: read
+jobs:
+  synthetic-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Fetch exact public source revision
+        shell: bash
+        run: |
+          git init .
+          git remote add origin https://github.com/Fabiotrindade89/ai-brain.git
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Run standard-library tests
+        working-directory: experimental/evidence_validator
+        shell: bash
+        run: |
+          python3 --version
+          git hash-object validator.py test_validator.py
+          python3 - <<'PY'
+          import unittest
+          result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover("."))
+          raise SystemExit(0 if result.wasSuccessful() and not result.skipped and result.testsRun == 21 else 1)
+          PY
