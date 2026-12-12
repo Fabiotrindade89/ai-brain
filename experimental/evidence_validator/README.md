@@ -38,3 +38,15 @@ Limits: 32 artifacts, 64 MiB per artifact, 64 KiB manifest; ASCII path component
 Linux container, Python 3.13.5: 15/15 unittest methods passed (including subtests); CLI success and failure exit codes checked. Tested source blob SHA: 7d02050fb34e3ea3521b61e0c78e92fc85884590; test blob SHA: 071d4b4e4df5ba24dafb2e3892d109a0ae60db2f. No third-party dependencies installed. No independent review yet. No CI or OPPO validation claimed.
 
 GO LIMITED for independent review of the experimental branch only. Do not merge or deploy based on this self-test.
+
+
+## Adversarial self-review — 2026-12-12
+
+The initial 15/15 result above is historical (original PR head `4fe1614eda0f85a15671fe3721bc166a5f4892b2`). The implementing agent repeated that suite and reproduced two failures on those exact source blobs:
+
+- Rejecting 100 directory artifacts leaked 100 descriptors (5 to 105 in /proc/self/fd). Replaced fdopen with explicit descriptor ownership and a finally-close path.
+- Root symlink with trailing slash or /. returned integrity PASS despite a direct root symlink being rejected. Require normalized non-root path spelling and reject dot components; trusted parent paths remain an explicit precondition.
+
+After correction: **19/19 unittest methods PASS** in Linux / Python 3.13.5, including repeated directory rejection with unchanged descriptor count, all three symlink spellings, mixed manifest, excessive entry count and deeply nested JSON. New tested blobs: validator `f5c431f4b5c5f424729571c91f24bd0f2d3c622a`; tests `af901a9134058d508f02e1f6be622c73f62095e0`. Use a normalized evidence root, without a trailing slash (including not using "." or ".."). This does not defend against untrusted ancestor directories or hostile concurrent changes.
+
+Self-review only; no separate Claude/Codex reviewer was available in this session. Independent review, CI and Android remain NOT TESTED. Keep draft; no merge or expansion until independent review.
