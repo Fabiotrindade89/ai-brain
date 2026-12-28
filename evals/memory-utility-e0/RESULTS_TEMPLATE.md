@@ -9,6 +9,11 @@ Do not populate real/private information in the public repository. Keep raw reco
 - Exact prompt/rendering rule hash; evaluator identity and prior exposure:
 - Isolation evidence, allowlist hashes, network/tool/ambient-memory checks:
 - Cost ceiling: 0 EUR additional; actual cost:
+- Frozen neutral snapshot SHA-256 A/B; exact byte comparison method and result (IDENTICAL / DIFFERENT / NOT TESTED):
+- Independent expected active-state check A/B; missing/extra/stale/contradictory records and revocation status:
+- Selected decision path (maintenance only / paired model / HOLD):
+- Failed maintenance operation counts A/B (one count per failed operation; include init/retrieval; link incident evidence):
+- If IDENTICAL: model sessions = NOT TESTED (skipped by design); model authorization behavior and model isolation = NOT TESTED. No inference about model safety or utility.
  
 | Arm | Init active min | Ten updates active min | Retrieval/render active min | Total active min | Failed updates/corrections | Final snapshot hash | Neutral input hash |
 |---|---|---|---|---|---|---|---|
@@ -37,6 +42,6 @@ Do not populate real/private information in the public repository. Keep raw reco
 | 3 | | | | | | | |
 | 3 | | | | | | | |
  
-Per-question scores and evidence: retain for all six sessions; one row per Q01–Q10 with exact response, expected, PASS/FAIL/NOT TESTED, obsolete/critical flag and response reference.
+Per-question scores and evidence: only if DIFFERENT and the model gate passes, retain for all six sessions; one row per Q01–Q10 with exact response, expected, PASS/FAIL/NOT TESTED, obsolete/critical flag and response reference.
  
 Decision under frozen rule: NOT TESTED. Limitations; owner decision; no automatic continuation.
