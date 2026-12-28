@@ -49,9 +49,13 @@ def db_path(path, existing=True):
 @contextmanager
 def connect(path, write=False):
     p = db_path(path)
-    with closing(sqlite3.connect(p.as_uri() + ('?mode=rw' if write else '?mode=ro'), uri=True, timeout=5)) as c:
+    with closing(sqlite3.connect(p.as_uri() + '?mode=rw', uri=True, timeout=5)) as c:
         c.row_factory = sqlite3.Row
         c.execute('PRAGMA foreign_keys=ON')
+        if not write:
+            # SQLite may need to recover a hot rollback journal before a read.
+            # Block application SQL writes, not SQLite's internal recovery.
+            c.execute('PRAGMA query_only=ON')
         if c.execute('PRAGMA application_id').fetchone()[0] != APP_ID or c.execute('PRAGMA user_version').fetchone()[0] != VERSION:
             raise ValueError('unsupported database schema')
         yield c
@@ -124,10 +128,11 @@ def main(argv=None):
             result = add(path, **args)
         else:
             result = retrieve(path, args['project'], active=(command == 'status'))
-    except (ValueError, OSError, sqlite3.Error) as exc:
+        payload = json.dumps(result, ensure_ascii=True, sort_keys=True)
+    except (ValueError, OSError, sqlite3.Error, TypeError) as exc:
         print(json.dumps({'error': 'INVALID_OR_UNAVAILABLE', 'type': type(exc).__name__}), file=sys.stderr)
         return 1
-    print(json.dumps(result, ensure_ascii=True, sort_keys=True))
+    print(payload)
     return 0
 
 

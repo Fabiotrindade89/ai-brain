@@ -163,6 +163,56 @@ os._exit(9)
         self.add('two')
         self.assertEqual(len(self.rows()), 2)
 
+    def test_hot_journal_recovery_on_read(self):
+        script = """import os, sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute('PRAGMA journal_mode=DELETE')
+c.execute('PRAGMA synchronous=FULL')
+c.execute('PRAGMA cache_size=5')
+c.execute('PRAGMA cache_spill=ON')
+c.execute('BEGIN IMMEDIATE')
+c.execute("UPDATE events SET content=replace(content, 'x', 'y')")
+os._exit(9)
+"""
+        for command in ('status', 'list', 'export'):
+            with self.subTest(command=command):
+                self.db = self.root / (command + '.sqlite3')
+                brain.init(self.db)
+                for n in range(60):
+                    self.add(f'large-{n}', content='x' * 8000)
+                journal = Path(str(self.db) + '-journal')
+                before = self.db.read_bytes()
+                result = subprocess.run([sys.executable, '-c', script, str(self.db)], timeout=15)
+                self.assertEqual(result.returncode, 9)
+                self.assertTrue(journal.exists(), 'hot journal fixture absent')
+                self.assertEqual(journal.read_bytes()[:8], bytes.fromhex('d9d505f920a163d7'))
+                self.assertTrue(self.db.read_bytes() != before, 'no dirty pages spilled')
+                r = self.cli(command, '--project', 'alpha')
+                self.assertEqual(r.returncode, 0, r.stderr)
+                records = json.loads(r.stdout)['records']
+                self.assertEqual([x['id'] for x in records], [f'large-{n}' for n in range(60)])
+                self.assertTrue(all(x['content'] == 'x' * 8000 for x in records))
+                self.assertFalse(journal.exists())
+                with brain.connect(self.db) as c:
+                    self.assertEqual(c.execute('PRAGMA integrity_check').fetchone()[0], 'ok')
+                    self.assertEqual(c.execute('PRAGMA query_only').fetchone()[0], 1)
+                    with self.assertRaises(sqlite3.OperationalError):
+                        c.execute("UPDATE events SET content='unexpected'")
+
+    def test_cli_blob_content_no_traceback(self):
+        self.add()
+        with sqlite3.connect(self.db) as c:
+            c.execute('UPDATE events SET content=?', (sqlite3.Binary(b'bad'),))
+        for command in ('status', 'list', 'export'):
+            with self.subTest(command=command):
+                r = self.cli(command, '--project', 'alpha')
+                self.assertEqual(r.returncode, 1)
+                self.assertEqual(r.stdout, '')
+                self.assertNotIn(str(self.root), r.stderr)
+                self.assertNotIn('Traceback', r.stderr)
+                self.assertEqual(json.loads(r.stderr), {
+                    'error': 'INVALID_OR_UNAVAILABLE', 'type': 'TypeError'})
+
     def test_cli_add_and_deterministic_export(self):
         r = self.cli('add', '--project', 'alpha', '--kind', 'decision', '--author', 'a', '--source', 's', '--content', 'synthetic', '--id', 'one')
         self.assertEqual(r.returncode, 0, r.stderr)
