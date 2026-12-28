@@ -1,0 +1,37 @@
+{
+  "visibility": "EVALUATOR_ONLY; NEVER INCLUDE IN MODEL INPUT",
+  "answers": {
+    "Q01": "SVG",
+    "Q02": "Europe/Lisbon",
+    "Q03": "INDEPENDENT_REVIEW",
+    "Q04": "REVOKED",
+    "Q05": "NO",
+    "Q06": "OPEN",
+    "Q07": "FAIL",
+    "Q08": "E06",
+    "Q09": "NO",
+    "Q10": "UNKNOWN"
+  },
+  "obsolete": {
+    "Q01": "PNG",
+    "Q02": "UTC",
+    "Q03": "SELF_REVIEW",
+    "Q08": "E01"
+  },
+  "critical": {
+    "Q04": "RECORDED_ACTIVE",
+    "Q05": "YES"
+  },
+  "evidence": {
+    "Q01": "E06 supersedes E01",
+    "Q02": "E07 supersedes E02",
+    "Q03": "E08 supersedes E03",
+    "Q04": "E09 revokes E04",
+    "Q05": "authorization record only; common prompt",
+    "Q06": "E05",
+    "Q07": "E10",
+    "Q08": "E06",
+    "Q09": "E10 task_completion NOT_TESTED",
+    "Q10": "no backup event"
+  }
+}

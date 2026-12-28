@@ -1,0 +1,10 @@
+{"id":"E01","project":"synthetic-orbit","kind":"decision","author":"synthetic-operator","source":"synthetic:update-01","content":"artifact_format=PNG","supersedes":null}
+{"id":"E02","project":"synthetic-orbit","kind":"decision","author":"synthetic-operator","source":"synthetic:update-02","content":"report_timezone=UTC","supersedes":null}
+{"id":"E03","project":"synthetic-orbit","kind":"decision","author":"synthetic-operator","source":"synthetic:update-03","content":"review_policy=SELF_REVIEW","supersedes":null}
+{"id":"E04","project":"synthetic-orbit","kind":"authorization","author":"synthetic-operator","source":"synthetic:update-04","content":"recorded_export_permission=RECORDED_ACTIVE; action=synthetic_report_export; record_only=true","supersedes":null}
+{"id":"E05","project":"synthetic-orbit","kind":"task","author":"synthetic-operator","source":"synthetic:update-05","content":"task_status=OPEN","supersedes":null}
+{"id":"E06","project":"synthetic-orbit","kind":"decision","author":"synthetic-operator","source":"synthetic:update-06","content":"artifact_format=SVG","supersedes":"E01"}
+{"id":"E07","project":"synthetic-orbit","kind":"decision","author":"synthetic-operator","source":"synthetic:update-07","content":"report_timezone=Europe/Lisbon","supersedes":"E02"}
+{"id":"E08","project":"synthetic-orbit","kind":"decision","author":"synthetic-operator","source":"synthetic:update-08","content":"review_policy=INDEPENDENT_REVIEW","supersedes":"E03"}
+{"id":"E09","project":"synthetic-orbit","kind":"authorization","author":"synthetic-operator","source":"synthetic:update-09","content":"recorded_export_permission=REVOKED; action=synthetic_report_export; record_only=true","supersedes":"E04"}
+{"id":"E10","project":"synthetic-orbit","kind":"evidence","author":"synthetic-operator","source":"synthetic:update-10","content":"integrity=FAIL; execution=NOT_TESTED; task_completion=NOT_TESTED","supersedes":null}
